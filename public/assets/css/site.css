@@ -130,6 +130,9 @@ body.menu-open::after {
 
 .home-towwave { padding: 19px 0 107px; }
 .home-towwave img { width: 600px; margin: 0 auto; }
+.home-towwave-link { display: block; width: fit-content; max-width: 100%; margin: 0 auto; }
+.home-towwave-link img { transition: opacity .2s; }
+.home-towwave-link:hover img { opacity: .8; }
 .home-towwave p { margin-top: 53px; }
 
 .home-cap { padding: 41px 0 72px; }
