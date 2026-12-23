@@ -26,7 +26,52 @@
     });
   }
 
-  // Contact form: submit to Web3Forms without leaving the page.
+  // Each enquiry goes to two places: Web3Forms (email) and HubSpot (contact record).
+  // The sends are independent, so one failing never blocks the other.
+  function postJson(url, body) {
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+      keepalive: true // finish sending even if the visitor leaves the page
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.success === false) throw new Error(url + " returned " + r.status);
+      });
+    });
+  }
+
+  // HubSpot Forms API v3. The portal and form IDs are public by design and sit on the <form> tag.
+  // Until a form ID is set, only Web3Forms is used.
+  function postToHubSpot(form, values, legalConsentOptions) {
+    var portal = form.getAttribute("data-hubspot-portal");
+    var formId = form.getAttribute("data-hubspot-form");
+    if (!portal || !formId) return Promise.reject(new Error("HubSpot form ID not set"));
+
+    var body = {
+      fields: Object.keys(values)
+        .filter(function (name) { return values[name]; })
+        .map(function (name) { return { objectTypeId: "0-1", name: name, value: values[name] }; }),
+      context: { pageUri: location.origin + location.pathname, pageName: document.title }
+    };
+    if (legalConsentOptions) body.legalConsentOptions = legalConsentOptions;
+    return postJson("https://api.hsforms.com/submissions/v3/integration/submit/" + portal + "/" + formId, body);
+  }
+
+  // Resolves as soon as one send succeeds; rejects only if every send fails.
+  function anySucceeds(sends) {
+    return new Promise(function (resolve, reject) {
+      var left = sends.length;
+      sends.forEach(function (send) {
+        send.then(resolve, function (err) {
+          console.warn("Form send failed:", err.message);
+          if (--left === 0) reject(err);
+        });
+      });
+    });
+  }
+
+  // Contact form: submit without leaving the page.
   // Without JavaScript the form still posts normally and Web3Forms shows its own confirmation page.
   var form = document.getElementById("contact-form");
   if (!form) return;
@@ -58,21 +103,21 @@
     button.disabled = true;
     show("Sending…");
 
-    fetch(form.action, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(data)
-    })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) {
-        if (res.ok && res.j.success !== false) {
-          form.reset();
-          show("Thanks, your message has been sent. We'll be in touch soon.", "ok");
-        } else {
-          show("Sorry, your message couldn't be sent. Please email hello@codesign.technology instead.", "err");
-        }
+    anySucceeds([
+      postJson(form.action, data),
+      postToHubSpot(form, {
+        firstname: data.first_name,
+        lastname: data.last_name,
+        company: data.company,
+        email: data.email,
+        message: data.message,
+        source_site: "codesign.technology"
       })
-      .catch(function () {
+    ])
+      .then(function () {
+        form.reset();
+        show("Thanks, your message has been sent. We'll be in touch soon.", "ok");
+      }, function () {
         show("Sorry, your message couldn't be sent. Please email hello@codesign.technology instead.", "err");
       })
       .then(function () { button.disabled = false; });

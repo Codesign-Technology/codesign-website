@@ -34,6 +34,8 @@ The form posts to [Web3Forms](https://web3forms.com). The free plan allows 250 s
 1. Create an access key at web3forms.com using **hello@codesign.technology**. Submissions are delivered to that address.
 2. The key is in `public/contact/index.html` (form name "Codesign website contact"). The key is public by design, because it only says where to deliver.
 
+Each submission is also sent to HubSpot (Forms API v3), which creates or updates a contact. The portal and form IDs are the `data-hubspot-*` attributes on the form; with no form ID, only Web3Forms is used. The two sends are independent, and the visitor sees an error only if both fail. HubSpot field names in `site.js` must match the fields on the HubSpot form. The CSP in `_headers` must allow `https://api.hsforms.com`.
+
 Spam protection is a hidden honeypot field (`botcheck`) plus Web3Forms' own filtering. hCaptcha can be added later if spam becomes a problem; the CSP in `_headers` would then need the hCaptcha domains.
 
 ## Deploy (Cloudflare Workers)
