@@ -43,19 +43,22 @@
 
   // HubSpot Forms API v3. The portal and form IDs are public by design and sit on the <form> tag.
   // Until a form ID is set, only Web3Forms is used.
-  function postToHubSpot(form, values, legalConsentOptions) {
+  function postToHubSpot(form, contact, company) {
     var portal = form.getAttribute("data-hubspot-portal");
     var formId = form.getAttribute("data-hubspot-form");
     if (!portal || !formId) return Promise.reject(new Error("HubSpot form ID not set"));
 
-    var body = {
-      fields: Object.keys(values)
-        .filter(function (name) { return values[name]; })
-        .map(function (name) { return { objectTypeId: "0-1", name: name, value: values[name] }; }),
+    // HubSpot object types: 0-1 is a contact, 0-2 is a company. Blank values are left out.
+    function toFields(objectTypeId, values) {
+      return Object.keys(values)
+        .filter(function (name) { return values[name].trim(); })
+        .map(function (name) { return { objectTypeId: objectTypeId, name: name, value: values[name].trim() }; });
+    }
+
+    return postJson("https://api.hsforms.com/submissions/v3/integration/submit/" + portal + "/" + formId, {
+      fields: toFields("0-1", contact).concat(toFields("0-2", company)),
       context: { pageUri: location.origin + location.pathname, pageName: document.title }
-    };
-    if (legalConsentOptions) body.legalConsentOptions = legalConsentOptions;
-    return postJson("https://api.hsforms.com/submissions/v3/integration/submit/" + portal + "/" + formId, body);
+    });
   }
 
   // Resolves as soon as one send succeeds; rejects only if every send fails.
@@ -112,6 +115,8 @@
         email: data.email,
         message: data.message,
         source_site: "codesign.technology"
+      }, {
+        name: data.company // also names the company record, which HubSpot otherwise leaves blank
       })
     ])
       .then(function () {
