@@ -186,7 +186,7 @@ body.menu-open::after {
 
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 35px; }
 .form .full { grid-column: 1 / -1; }
-@media (max-width: 600px) { .form { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .form { grid-template-columns: minmax(0, 1fr); } } /* minmax(0, …) lets the fixed-width button shrink, so the form stays inside the card */
 .field label { display: block; font-size: 14px; line-height: 17px; margin-bottom: 8px; }
 .field input, .field textarea {
   display: block; width: 100%;
